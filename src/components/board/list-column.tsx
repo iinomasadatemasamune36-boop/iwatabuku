@@ -30,7 +30,7 @@ export function ListColumn({
   const [draft, setDraft] = useState("");
   const { setNodeRef, isOver } = useDroppable({
     id: list.id,
-    data: { type: "list", list },
+    data: { type: "list", listId: list.id },
   });
 
   function commit() {
@@ -54,16 +54,20 @@ export function ListColumn({
 
       <div
         ref={setNodeRef}
-        className="flex max-h-[calc(100vh-14rem)] min-h-12 flex-col gap-2 overflow-y-auto px-0.5"
+        className="flex max-h-[calc(100vh-14rem)] min-h-16 flex-col gap-2 overflow-y-auto px-0.5 pb-1"
       >
-        <SortableContext items={list.cardIds} strategy={verticalListSortingStrategy}>
+        <SortableContext
+          id={list.id}
+          items={list.cardIds}
+          strategy={verticalListSortingStrategy}
+        >
           {cards.map((card) => (
             <TaskCard key={card.id} card={card} onOpen={onOpenCard} />
           ))}
         </SortableContext>
         {cards.length === 0 && !isAdding ? (
-          <p className="rounded-xl border border-dashed border-white/30 px-3 py-6 text-center text-xs text-white/65">
-            カードを追加するか、ここにドロップ
+          <p className="rounded-xl border border-dashed border-white/30 px-3 py-8 text-center text-xs text-white/65">
+            ここにドロップ
           </p>
         ) : null}
       </div>
@@ -88,7 +92,11 @@ export function ListColumn({
               <Button size="sm" onClick={commit}>
                 追加
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setIsAdding(false)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setIsAdding(false)}
+              >
                 キャンセル
               </Button>
             </div>

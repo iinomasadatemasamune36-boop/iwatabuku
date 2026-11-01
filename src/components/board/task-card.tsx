@@ -2,7 +2,6 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical } from "lucide-react";
 import { CardLabel } from "@/components/board/card-label";
 import { DueBadge } from "@/components/board/due-badge";
 import type { TaskCard as TaskCardType } from "@/shared/types";
@@ -36,51 +35,42 @@ export function TaskCard({ card, onOpen }: TaskCardProps) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: card.id, data: { type: "card", card } });
+  } = useSortable({
+    id: card.id,
+    data: { type: "card", cardId: card.id },
+  });
 
   return (
-    <div
+    <button
+      type="button"
       ref={setNodeRef}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
       }}
+      data-card-open={card.id}
+      {...attributes}
+      {...listeners}
+      onClick={() => {
+        if (!isDragging) onOpen(card.id);
+      }}
       className={cn(
-        "group flex w-full items-start gap-1 rounded-xl border border-white/70 bg-white px-1.5 py-2 shadow-sm transition",
-        "hover:-translate-y-0.5",
-        isDragging && "z-20 scale-[1.02] opacity-90 ring-2 ring-amber-300/70",
+        "w-full cursor-grab touch-none rounded-xl border border-white/70 bg-white px-3 py-2.5 text-left shadow-sm transition active:cursor-grabbing",
+        "hover:-translate-y-0.5 hover:shadow-md",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80",
+        isDragging && "z-20 opacity-30 ring-2 ring-amber-300/50",
       )}
+      aria-label={`${card.title}（ドラッグで移動、クリックで編集）`}
     >
-      <button
-        type="button"
-        className="mt-0.5 shrink-0 cursor-grab rounded-md p-1 text-slate-400 touch-none hover:bg-slate-100"
-        aria-label="カードをドラッグ"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVertical className="size-4" />
-      </button>
-      <button
-        type="button"
-        data-card-open={card.id}
-        onClick={() => onOpen(card.id)}
-        className="min-w-0 flex-1 rounded-lg px-1.5 py-0.5 text-left"
-      >
-        <CardBody card={card} />
-      </button>
-    </div>
+      <CardBody card={card} />
+    </button>
   );
 }
 
 export function TaskCardOverlay({ card }: { card: TaskCardType }) {
   return (
-    <div className="flex w-[272px] rotate-2 items-start gap-1 rounded-xl border bg-white px-1.5 py-2 shadow-2xl ring-2 ring-amber-300/60">
-      <div className="mt-0.5 p-1 text-slate-400">
-        <GripVertical className="size-4" />
-      </div>
-      <div className="min-w-0 flex-1 px-1.5 py-0.5">
-        <CardBody card={card} />
-      </div>
+    <div className="w-[272px] rotate-2 cursor-grabbing rounded-xl border border-white bg-white px-3 py-2.5 shadow-2xl ring-2 ring-amber-300/70">
+      <CardBody card={card} />
     </div>
   );
 }

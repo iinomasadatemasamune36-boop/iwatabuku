@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -12,7 +13,6 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { arrayMove } from "@dnd-kit/sortable";
 import { Plus, RotateCcw, Server } from "lucide-react";
 import { CardDialog } from "@/components/board/card-dialog";
 import { ListColumn } from "@/components/board/list-column";
@@ -20,12 +20,9 @@ import { TaskCardOverlay } from "@/components/board/task-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchBoard, putBoard, resetBoardApi } from "@/lib/api-client";
+import { moveCardOnBoard } from "@/lib/board-dnd";
 import { createEmptyList, createId } from "@/shared/id";
 import type { Board, TaskCard } from "@/shared/types";
-
-function findListIdByCardId(board: Board, cardId: string) {
-  return board.lists.find((list) => list.cardIds.includes(cardId))?.id ?? null;
-}
 
 export function BoardApp() {
   const [board, setBoard] = useState<Board | null>(null);
@@ -37,7 +34,10 @@ export function BoardApp() {
   const [listDraft, setListDraft] = useState("");
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 160, tolerance: 8 },
+    }),
   );
 
   const persist = useCallback(async (next: Board) => {
@@ -90,81 +90,42 @@ export function BoardApp() {
   const editing = editingId ? board.cards[editingId] : null;
 
   function handleDragStart(event: DragStartEvent) {
-    setActiveCard(board!.cards[String(event.active.id)] ?? null);
+    if (!board) return;
+    setActiveCard(board.cards[String(event.active.id)] ?? null);
   }
 
   function handleDragOver(event: DragOverEvent) {
     const { active, over } = event;
-    if (!over || !board) return;
+    if (!over) return;
     const activeId = String(active.id);
     const overId = String(over.id);
-    if (activeId === overId) return;
 
-    const activeListId = findListIdByCardId(board, activeId);
-    const overListId =
-      findListIdByCardId(board, overId) ??
-      (board.lists.some((l) => l.id === overId) ? overId : null);
-    if (!activeListId || !overListId || activeListId === overListId) return;
-
-    const source = board.lists.find((l) => l.id === activeListId)!;
-    const target = board.lists.find((l) => l.id === overListId)!;
-    const overIndex = target.cardIds.indexOf(overId);
-    const insertIndex = overIndex >= 0 ? overIndex : target.cardIds.length;
-
-    setBoard({
-      ...board,
-      lists: board.lists.map((list) => {
-        if (list.id === activeListId) {
-          return { ...list, cardIds: list.cardIds.filter((id) => id !== activeId) };
-        }
-        if (list.id === overListId) {
-          if (list.cardIds.includes(activeId)) return list;
-          const nextIds = [...list.cardIds];
-          nextIds.splice(insertIndex, 0, activeId);
-          return { ...list, cardIds: nextIds };
-        }
-        return list;
-      }),
+    setBoard((current) => {
+      if (!current) return current;
+      return moveCardOnBoard(current, activeId, overId) ?? current;
     });
-    void source;
   }
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setActiveCard(null);
-    if (!over || !board) return;
 
-    const activeId = String(active.id);
-    const overId = String(over.id);
-    const activeListId = findListIdByCardId(board, activeId);
-    const overListId =
-      findListIdByCardId(board, overId) ??
-      (board.lists.some((l) => l.id === overId) ? overId : null);
-    if (!activeListId || !overListId) {
-      await persist(board);
-      return;
-    }
+    let snapshot: Board | null = null;
+    setBoard((current) => {
+      if (!current) return current;
+      const next = over
+        ? (moveCardOnBoard(current, String(active.id), String(over.id)) ??
+          current)
+        : current;
+      snapshot = next;
+      return next;
+    });
 
-    let next = board;
-    if (activeListId === overListId) {
-      const list = board.lists.find((l) => l.id === activeListId)!;
-      const oldIndex = list.cardIds.indexOf(activeId);
-      const newIndex =
-        overId === overListId
-          ? list.cardIds.length - 1
-          : list.cardIds.indexOf(overId);
-      if (oldIndex >= 0 && newIndex >= 0 && oldIndex !== newIndex) {
-        next = {
-          ...board,
-          lists: board.lists.map((item) =>
-            item.id === activeListId
-              ? { ...item, cardIds: arrayMove(item.cardIds, oldIndex, newIndex) }
-              : item,
-          ),
-        };
-      }
-    }
-    await persist(next);
+    if (snapshot) await persist(snapshot);
+  }
+
+  function handleDragCancel() {
+    setActiveCard(null);
   }
 
   return (
@@ -183,7 +144,7 @@ export function BoardApp() {
             <span>{board.title}</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
               <Server className="size-3" />
-              FE + BE 同時起動
+              カードをドラッグして自由に移動
             </span>
             {saving ? (
               <span className="text-[11px] text-amber-100">保存中…</span>
@@ -218,7 +179,7 @@ export function BoardApp() {
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveCard(null)}
+        onDragCancel={handleDragCancel}
       >
         <main className="relative z-10 flex flex-1 gap-3 overflow-x-auto overflow-y-hidden px-3 py-4 sm:px-6 sm:py-5">
           {board.lists.map((list) => (
@@ -287,7 +248,11 @@ export function BoardApp() {
                   >
                     追加
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setIsAddingList(false)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setIsAddingList(false)}
+                  >
                     キャンセル
                   </Button>
                 </div>
