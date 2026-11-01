@@ -2,7 +2,7 @@
  * Harbor の簡易スモークテスト（UI + API）
  * 使い方: npm run smoke
  */
-const base = process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:43127";
+const base = process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:43291";
 
 async function main() {
   const checks = [];

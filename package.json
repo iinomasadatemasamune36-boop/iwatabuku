@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname :: --port 43127",
+    "dev": "next dev --hostname :: --port 43291",
     "build": "next build",
-    "start": "next start --hostname :: --port 43127",
+    "start": "next start --hostname :: --port 43291",
     "lint": "eslint",
-    "dev:fe": "next dev --hostname :: --port 43127",
+    "dev:fe": "next dev --hostname :: --port 43291",
     "dev:be": "echo 'API runs inside Next.js Route Handlers on the same process'",
     "smoke": "node scripts/smoke.mjs"
   },

@@ -8,14 +8,24 @@ async function parseJson<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new Error(
+      "サーバーに接続できません。Cursor の Ports でポートを付け直してください。",
+    );
+  }
+}
+
 /** フロントからバックエンド API を呼ぶ */
 export async function fetchBoard(): Promise<Board> {
-  const response = await fetch("/api/board", { cache: "no-store" });
+  const response = await apiFetch("/api/board", { cache: "no-store" });
   return parseJson<Board>(response);
 }
 
 export async function putBoard(board: Board): Promise<Board> {
-  const response = await fetch("/api/board", {
+  const response = await apiFetch("/api/board", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(board),
@@ -24,6 +34,8 @@ export async function putBoard(board: Board): Promise<Board> {
 }
 
 export async function resetBoardApi(): Promise<Board> {
-  const response = await fetch("/api/board?action=reset", { method: "POST" });
+  const response = await apiFetch("/api/board?action=reset", {
+    method: "POST",
+  });
   return parseJson<Board>(response);
 }
