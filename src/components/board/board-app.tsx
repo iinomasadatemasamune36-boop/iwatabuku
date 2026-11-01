@@ -13,7 +13,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { ArrowDownAZ, Plus, RotateCcw, Server } from "lucide-react";
+import { ArrowDownAZ, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { CardDialog } from "@/components/board/card-dialog";
 import { ListColumn } from "@/components/board/list-column";
 import { TaskCardOverlay } from "@/components/board/task-card";
@@ -23,6 +23,9 @@ import { fetchBoard, putBoard, resetBoardApi } from "@/lib/api-client";
 import { moveCardOnBoard, sortBoardByWeekday } from "@/lib/board-dnd";
 import { createEmptyList, createId } from "@/shared/id";
 import type { Board, TaskCard } from "@/shared/types";
+import { cn } from "@/lib/utils";
+
+const AUTO_WEEKDAY_KEY = "harbor-auto-weekday-sort";
 
 export function BoardApp() {
   const [board, setBoard] = useState<Board | null>(null);
@@ -32,6 +35,7 @@ export function BoardApp() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAddingList, setIsAddingList] = useState(false);
   const [listDraft, setListDraft] = useState("");
+  const [autoWeekdaySort, setAutoWeekdaySort] = useState(false);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -40,25 +44,58 @@ export function BoardApp() {
     }),
   );
 
-  const persist = useCallback(async (next: Board) => {
-    setBoard(next);
-    setSaving(true);
-    setError(null);
+  const persist = useCallback(
+    async (next: Board, options?: { skipAutoSort?: boolean }) => {
+      const payload =
+        autoWeekdaySort && !options?.skipAutoSort
+          ? sortBoardByWeekday(next)
+          : next;
+      setBoard(payload);
+      setSaving(true);
+      setError(null);
+      try {
+        const saved = await putBoard(payload);
+        setBoard(
+          autoWeekdaySort && !options?.skipAutoSort
+            ? sortBoardByWeekday(saved)
+            : saved,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "保存に失敗しました");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [autoWeekdaySort],
+  );
+
+  useEffect(() => {
     try {
-      const saved = await putBoard(next);
-      setBoard(saved);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "保存に失敗しました");
-    } finally {
-      setSaving(false);
+      setAutoWeekdaySort(window.localStorage.getItem(AUTO_WEEKDAY_KEY) === "1");
+    } catch {
+      setAutoWeekdaySort(false);
     }
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     fetchBoard()
-      .then((data) => {
-        if (!cancelled) setBoard(data);
+      .then(async (data) => {
+        if (cancelled) return;
+        const preferAuto =
+          typeof window !== "undefined" &&
+          window.localStorage.getItem(AUTO_WEEKDAY_KEY) === "1";
+        if (preferAuto) {
+          const sorted = sortBoardByWeekday(data);
+          setBoard(sorted);
+          try {
+            setBoard(await putBoard(sorted));
+          } catch {
+            /* 表示だけ曜日順のまま */
+          }
+        } else {
+          setBoard(data);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -142,10 +179,16 @@ export function BoardApp() {
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-teal-50/85">
             <span>{board.title}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
-              <Server className="size-3" />
-              カードをドラッグして自由に移動
-            </span>
+            {autoWeekdaySort ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/90 px-2 py-0.5 text-[11px] font-medium text-stone-900">
+                <Sparkles className="size-3" />
+                自動で曜日順
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
+                カードをドラッグして移動
+              </span>
+            )}
             {saving ? (
               <span className="text-[11px] text-amber-100">保存中…</span>
             ) : null}
@@ -157,14 +200,39 @@ export function BoardApp() {
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-            title="各リスト内を月曜始まりの曜日順に並べ替えます"
+            className={cn(
+              "border-white/30 text-white hover:text-white",
+              autoWeekdaySort
+                ? "bg-amber-400/90 text-stone-900 hover:bg-amber-300 hover:text-stone-900"
+                : "bg-white/10 hover:bg-white/20",
+            )}
+            title="ONにすると、保存・移動のたびに月曜始まりの曜日順へ自動整理します"
             onClick={() => {
-              void persist(sortBoardByWeekday(board));
+              const next = !autoWeekdaySort;
+              setAutoWeekdaySort(next);
+              try {
+                window.localStorage.setItem(AUTO_WEEKDAY_KEY, next ? "1" : "0");
+              } catch {
+                /* ignore */
+              }
+              if (next) {
+                void persist(sortBoardByWeekday(board));
+              }
+            }}
+          >
+            <Sparkles data-icon="inline-start" />
+            自動整理 {autoWeekdaySort ? "ON" : "OFF"}
+          </Button>
+          <Button
+            variant="outline"
+            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            title="今すぐ各リスト内を月曜始まりの曜日順に並べ替えます"
+            onClick={() => {
+              void persist(sortBoardByWeekday(board), { skipAutoSort: false });
             }}
           >
             <ArrowDownAZ data-icon="inline-start" />
-            曜日順に並べる
+            今すぐ曜日順
           </Button>
           <Button
             variant="outline"
@@ -172,7 +240,14 @@ export function BoardApp() {
             onClick={async () => {
               setSaving(true);
               try {
-                setBoard(await resetBoardApi());
+                const reset = await resetBoardApi();
+                const next =
+                  autoWeekdaySort ? sortBoardByWeekday(reset) : reset;
+                if (autoWeekdaySort) {
+                  setBoard(await putBoard(next));
+                } else {
+                  setBoard(next);
+                }
               } catch (err) {
                 setError(err instanceof Error ? err.message : "リセット失敗");
               } finally {
