@@ -1,0 +1,52 @@
+/**
+ * Harbor の簡易スモークテスト（UI + API）
+ * 使い方: npm run smoke
+ */
+const base = process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:43127";
+
+async function main() {
+  const checks = [];
+
+  const ui = await fetch(`${base}/`);
+  checks.push(["UI /", ui.status === 200, ui.status]);
+
+  const get = await fetch(`${base}/api/board`);
+  const board = await get.json();
+  checks.push(["GET /api/board", get.status === 200 && board?.lists?.length > 0, get.status]);
+
+  const put = await fetch(`${base}/api/board`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...board,
+      title: `${board.title}（smoke）`,
+    }),
+  });
+  const saved = await put.json();
+  checks.push(["PUT /api/board", put.status === 200 && saved.title.includes("smoke"), put.status]);
+
+  const reset = await fetch(`${base}/api/board?action=reset`, { method: "POST" });
+  const resetBoard = await reset.json();
+  checks.push([
+    "POST reset",
+    reset.status === 200 && resetBoard.title === "今週のスプリント",
+    reset.status,
+  ]);
+
+  let failed = 0;
+  for (const [name, ok, status] of checks) {
+    console.log(`${ok ? "OK" : "NG"}  ${name}  (HTTP ${status})`);
+    if (!ok) failed += 1;
+  }
+
+  if (failed) {
+    console.error(`\n${failed} check(s) failed`);
+    process.exit(1);
+  }
+  console.log("\nAll smoke checks passed. Open:", base);
+}
+
+main().catch((err) => {
+  console.error("Smoke failed:", err.message);
+  process.exit(1);
+});

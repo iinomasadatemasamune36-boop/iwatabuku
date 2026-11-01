@@ -24,18 +24,36 @@ src/server/board-store.ts（プロセス内メモリ）
 
 ```bash
 npm install
+npm run build
+npm run start
+```
+
+開発時（ホットリロード）:
+
+```bash
 npm run dev
 ```
 
 - UI: [http://127.0.0.1:43127](http://127.0.0.1:43127)
 - API: [http://127.0.0.1:43127/api/board](http://127.0.0.1:43127/api/board)
 
-本番相当:
+接続できないときは Cursor の **Ports** で `43127` が Forwarded か確認し、付け直してください。
+
+### 動作確認（スモーク）
+
+サーバー起動中に:
 
 ```bash
-npm run build
-npm run start
+npm run smoke
 ```
+
+### 手動で試す手順
+
+1. ボードを開く
+2. カードをドラッグして列を移動（API に自動保存）
+3. カードをクリックしてタイトル／期日を変更して保存
+4. 「サンプルに戻す」で初期データに復元
+5. 期限切れカードが**赤**になっていることを確認
 
 ## API
 
