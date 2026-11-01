@@ -13,14 +13,14 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Plus, RotateCcw, Server } from "lucide-react";
+import { ArrowDownAZ, Plus, RotateCcw, Server } from "lucide-react";
 import { CardDialog } from "@/components/board/card-dialog";
 import { ListColumn } from "@/components/board/list-column";
 import { TaskCardOverlay } from "@/components/board/task-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchBoard, putBoard, resetBoardApi } from "@/lib/api-client";
-import { moveCardOnBoard } from "@/lib/board-dnd";
+import { moveCardOnBoard, sortBoardByWeekday } from "@/lib/board-dnd";
 import { createEmptyList, createId } from "@/shared/id";
 import type { Board, TaskCard } from "@/shared/types";
 
@@ -154,23 +154,36 @@ export function BoardApp() {
             ) : null}
           </p>
         </div>
-        <Button
-          variant="outline"
-          className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          onClick={async () => {
-            setSaving(true);
-            try {
-              setBoard(await resetBoardApi());
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "リセット失敗");
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          <RotateCcw data-icon="inline-start" />
-          サンプルに戻す
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            title="各リスト内を月曜始まりの曜日順に並べ替えます"
+            onClick={() => {
+              void persist(sortBoardByWeekday(board));
+            }}
+          >
+            <ArrowDownAZ data-icon="inline-start" />
+            曜日順に並べる
+          </Button>
+          <Button
+            variant="outline"
+            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            onClick={async () => {
+              setSaving(true);
+              try {
+                setBoard(await resetBoardApi());
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "リセット失敗");
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <RotateCcw data-icon="inline-start" />
+            サンプルに戻す
+          </Button>
+        </div>
       </header>
 
       <DndContext

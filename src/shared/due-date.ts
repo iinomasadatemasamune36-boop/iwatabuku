@@ -47,3 +47,21 @@ export function formatDueDateLabel(dueDate?: string): string | null {
     weekday: "short",
   }).format(due);
 }
+
+/** 月曜始まり: 月=0 … 日=6。期日なしは null */
+export function getMondayFirstWeekdayIndex(dueDate?: string): number | null {
+  const due = parseDueDate(dueDate);
+  if (!due) return null;
+  // JS: 日=0 … 土=6 → 月=0 … 日=6
+  return (due.getDay() + 6) % 7;
+}
+
+export const WEEKDAY_LABELS_MON_FIRST = [
+  "月",
+  "火",
+  "水",
+  "木",
+  "金",
+  "土",
+  "日",
+] as const;

@@ -7,6 +7,14 @@ function daysFromToday(offset: number): string {
   return toDateInputValue(date);
 }
 
+/** 次に来る指定曜日（0=日…6=土）。今日がその曜日なら今日 */
+function nextWeekday(targetDay: number): string {
+  const date = new Date();
+  const delta = (targetDay - date.getDay() + 7) % 7;
+  date.setDate(date.getDate() + delta);
+  return toDateInputValue(date);
+}
+
 function createStarterBoard(): Board {
   return {
     id: "board_main",
@@ -16,7 +24,7 @@ function createStarterBoard(): Board {
       {
         id: "list_todo",
         title: "やること",
-        cardIds: ["card_welcome", "card_plan"],
+        cardIds: ["card_fri", "card_welcome", "card_mon", "card_plan"],
       },
       {
         id: "list_doing",
@@ -30,13 +38,27 @@ function createStarterBoard(): Board {
       },
     ],
     cards: {
+      card_fri: {
+        id: "card_fri",
+        title: "金曜レビュー準備",
+        description: "曜日順ボタンで月→日に並びます。",
+        label: "rose",
+        dueDate: nextWeekday(5),
+      },
       card_welcome: {
         id: "card_welcome",
         title: "Harbor へようこそ",
         description:
           "フロントは React、バックは /api の Route Handlers。同じ next dev で両方動きます。",
         label: "sky",
-        dueDate: daysFromToday(3),
+        dueDate: nextWeekday(3),
+      },
+      card_mon: {
+        id: "card_mon",
+        title: "月曜キックオフ",
+        description: "週の最初のタスク。",
+        label: "slate",
+        dueDate: nextWeekday(1),
       },
       card_plan: {
         id: "card_plan",
@@ -57,7 +79,7 @@ function createStarterBoard(): Board {
         title: "レビュー用デモ",
         description: "主要フローを共有する。",
         label: "rose",
-        dueDate: daysFromToday(5),
+        dueDate: nextWeekday(2),
       },
     },
   };

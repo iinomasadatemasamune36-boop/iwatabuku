@@ -1,4 +1,5 @@
 import { arrayMove } from "@dnd-kit/sortable";
+import { getMondayFirstWeekdayIndex, parseDueDate } from "@/shared/due-date";
 import type { Board } from "@/shared/types";
 
 export function findListIdByCardId(board: Board, cardId: string) {
@@ -64,6 +65,32 @@ export function moveCardOnBoard(
       if (list.id === fromListId) return { ...list, cardIds: withoutActive };
       if (list.id === toListId) return { ...list, cardIds: nextTarget };
       return list;
+    }),
+  };
+}
+
+/** 各リスト内を「月曜始まりの曜日順 → 同じ曜日なら日付順」で並べ替え。期日なしは末尾 */
+export function sortBoardByWeekday(board: Board): Board {
+  return {
+    ...board,
+    lists: board.lists.map((list) => {
+      const sorted = [...list.cardIds].sort((aId, bId) => {
+        const a = board.cards[aId];
+        const b = board.cards[bId];
+        const aWeek = getMondayFirstWeekdayIndex(a?.dueDate);
+        const bWeek = getMondayFirstWeekdayIndex(b?.dueDate);
+
+        if (aWeek === null && bWeek === null) return 0;
+        if (aWeek === null) return 1;
+        if (bWeek === null) return -1;
+        if (aWeek !== bWeek) return aWeek - bWeek;
+
+        const aDate = parseDueDate(a?.dueDate)?.getTime() ?? 0;
+        const bDate = parseDueDate(b?.dueDate)?.getTime() ?? 0;
+        return aDate - bDate;
+      });
+
+      return { ...list, cardIds: sorted };
     }),
   };
 }
