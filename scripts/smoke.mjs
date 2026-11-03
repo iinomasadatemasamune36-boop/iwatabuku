@@ -33,6 +33,31 @@ async function main() {
     reset.status,
   ]);
 
+  const deleteId = resetBoard.lists?.[0]?.cardIds?.[0];
+  const withoutCard = {
+    ...resetBoard,
+    cards: Object.fromEntries(
+      Object.entries(resetBoard.cards).filter(([id]) => id !== deleteId),
+    ),
+    lists: resetBoard.lists.map((list) => ({
+      ...list,
+      cardIds: list.cardIds.filter((id) => id !== deleteId),
+    })),
+  };
+  const del = await fetch(`${base}/api/board`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(withoutCard),
+  });
+  const afterDelete = await del.json();
+  const gone =
+    deleteId &&
+    !afterDelete.cards?.[deleteId] &&
+    afterDelete.lists.every((list) => !list.cardIds.includes(deleteId));
+  checks.push(["PUT physical delete card", del.status === 200 && gone, del.status]);
+
+  await fetch(`${base}/api/board?action=reset`, { method: "POST" });
+
   let failed = 0;
   for (const [name, ok, status] of checks) {
     console.log(`${ok ? "OK" : "NG"}  ${name}  (HTTP ${status})`);

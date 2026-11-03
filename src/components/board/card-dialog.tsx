@@ -20,6 +20,7 @@ export function CardDialog({ card, onClose, onSave, onDelete }: Props) {
   const [description, setDescription] = useState(card.description);
   const [label, setLabel] = useState<LabelColor | undefined>(card.label);
   const [dueDate, setDueDate] = useState(card.dueDate ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const dueStatus = getDueStatus(dueDate || undefined);
 
   return (
@@ -130,39 +131,69 @@ export function CardDialog({ card, onClose, onSave, onDelete }: Props) {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between">
-          <Button
-            variant="destructive"
-            onClick={() => {
-              onDelete(card.id);
-              onClose();
-            }}
-          >
-            <Trash2 data-icon="inline-start" />
-            削除
-          </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>
-              キャンセル
-            </Button>
-            <Button
-              onClick={() => {
-                const next = title.trim();
-                if (!next) return;
-                onSave({
-                  ...card,
-                  title: next,
-                  description: description.trim(),
-                  label,
-                  dueDate: dueDate || undefined,
-                });
-                onClose();
-              }}
-            >
-              保存
-            </Button>
+        {confirmDelete ? (
+          <div className="mt-5 grid gap-3 rounded-xl border border-red-200 bg-red-50 p-3">
+            <p className="text-sm font-medium text-red-800">
+              「{card.title}」を物理削除しますか？
+            </p>
+            <p className="text-xs text-red-700/90">
+              アーカイブせず完全に消えます。元に戻せません。
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmDelete(false)}
+              >
+                やめる
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  onDelete(card.id);
+                  onClose();
+                }}
+              >
+                <Trash2 data-icon="inline-start" />
+                完全に削除する
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-5 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 data-icon="inline-start" />
+              物理削除
+            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                キャンセル
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  const next = title.trim();
+                  if (!next) return;
+                  onSave({
+                    ...card,
+                    title: next,
+                    description: description.trim(),
+                    label,
+                    dueDate: dueDate || undefined,
+                  });
+                  onClose();
+                }}
+              >
+                保存
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

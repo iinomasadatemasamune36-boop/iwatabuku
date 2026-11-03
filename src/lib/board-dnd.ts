@@ -6,6 +6,23 @@ export function findListIdByCardId(board: Board, cardId: string) {
   return board.lists.find((list) => list.cardIds.includes(cardId))?.id ?? null;
 }
 
+/** カードをボードから物理削除（リスト参照＋本体を除去。アーカイブしない） */
+export function deleteCardFromBoard(board: Board, cardId: string): Board {
+  if (!board.cards[cardId] && !board.lists.some((l) => l.cardIds.includes(cardId))) {
+    return board;
+  }
+  const cards = { ...board.cards };
+  delete cards[cardId];
+  return {
+    ...board,
+    cards,
+    lists: board.lists.map((list) => ({
+      ...list,
+      cardIds: list.cardIds.filter((id) => id !== cardId),
+    })),
+  };
+}
+
 /** active カードを over 先（カード or リスト）へ移す。変化なければ null */
 export function moveCardOnBoard(
   board: Board,

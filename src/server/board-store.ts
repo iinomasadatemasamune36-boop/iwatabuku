@@ -92,9 +92,25 @@ export function getBoard(): Board {
   return board;
 }
 
+/** リスト参照とカード本体を突き合わせ、孤立データを落とす */
+function sanitizeBoard(next: Board): Board {
+  const liveIds = new Set<string>();
+  const lists = next.lists.map((list) => {
+    const cardIds = list.cardIds.filter((id) => Boolean(next.cards[id]));
+    for (const id of cardIds) liveIds.add(id);
+    return { ...list, cardIds };
+  });
+  const cards: Board["cards"] = {};
+  for (const id of liveIds) {
+    cards[id] = next.cards[id];
+  }
+  return { ...next, lists, cards };
+}
+
 export function saveBoard(next: Board): Board {
+  const cleaned = sanitizeBoard(next);
   board = {
-    ...next,
+    ...cleaned,
     id: board.id,
     updatedAt: new Date().toISOString(),
   };

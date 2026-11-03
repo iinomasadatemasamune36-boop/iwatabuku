@@ -20,7 +20,11 @@ import { TaskCardOverlay } from "@/components/board/task-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchBoard, putBoard, resetBoardApi } from "@/lib/api-client";
-import { moveCardOnBoard, sortBoardByWeekday } from "@/lib/board-dnd";
+import {
+  deleteCardFromBoard,
+  moveCardOnBoard,
+  sortBoardByWeekday,
+} from "@/lib/board-dnd";
 import { createEmptyList, createId } from "@/shared/id";
 import type { Board, TaskCard } from "@/shared/types";
 import { cn } from "@/lib/utils";
@@ -374,16 +378,7 @@ export function BoardApp() {
             });
           }}
           onDelete={(cardId) => {
-            const nextCards = { ...board.cards };
-            delete nextCards[cardId];
-            void persist({
-              ...board,
-              cards: nextCards,
-              lists: board.lists.map((list) => ({
-                ...list,
-                cardIds: list.cardIds.filter((id) => id !== cardId),
-              })),
-            });
+            void persist(deleteCardFromBoard(board, cardId));
           }}
         />
       ) : null}
