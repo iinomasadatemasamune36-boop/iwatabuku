@@ -63,8 +63,22 @@ npm run smoke
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | `GET` | `/api/board` | ボード取得 |
-| `PUT` | `/api/board` | ボード保存 |
+| `PUT` | `/api/board` | ボード保存（zod 検証・レート制限あり） |
 | `POST` | `/api/board?action=reset` | サンプルに戻す |
+| `GET` | `/api/health` | 死活監視 |
+
+## 非機能要件（実装済み）
+
+| 観点 | 内容 |
+| --- | --- |
+| 入力検証 | `zod` でボード全体を検証。タイトル／説明の長さ上限あり |
+| セキュリティヘッダー | `X-Frame-Options`, `nosniff`, CSP, Referrer-Policy など（middleware） |
+| レート制限 | 変更系 API はクライアントあたり約 90 回/分 |
+| 可観測性 | JSON 構造化ログ + `X-Request-Id` |
+| 信頼性 | 保存失敗時は直前の確定状態へロールバック、API 5xx は短い再試行 |
+| エラー境界 | `error.tsx` / `global-error.tsx`、読み込み `loading.tsx` |
+| アクセシビリティ | `lang=ja`、スキップリンク、aria-live、リスト見出し、reduced-motion |
+| 運用 | `/api/health`、`npm run smoke`（ヘッダー／検証／削除含む） |
 
 ## 補足
 
@@ -72,3 +86,4 @@ npm run smoke
 - 不要タスクはアーカイブではなく**物理削除**します（リスト参照とカード本体の両方を除去）。
 - 期日の**期限切れだけ赤**表示します。
 - リスト幅はモバイルで `min(85vw, 292px)`、編集ダイアログは下から開くようにしています。
+- 認証・永続 DB・本格 APM はスコープ外です（必要になったら追加）。

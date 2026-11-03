@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -26,6 +26,7 @@ import {
   sortBoardByWeekday,
 } from "@/lib/board-dnd";
 import { createEmptyList, createId } from "@/shared/id";
+import { LIMITS } from "@/shared/limits";
 import type { Board, TaskCard } from "@/shared/types";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,8 @@ export function BoardApp() {
   const [isAddingList, setIsAddingList] = useState(false);
   const [listDraft, setListDraft] = useState("");
   const [autoWeekdaySort, setAutoWeekdaySort] = useState(false);
+  /** 最後にサーバーと一致したボード（保存失敗時のロールバック用） */
+  const committedRef = useRef<Board | null>(null);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -54,17 +57,20 @@ export function BoardApp() {
         autoWeekdaySort && !options?.skipAutoSort
           ? sortBoardByWeekday(next)
           : next;
+      const rollback = committedRef.current;
       setBoard(payload);
       setSaving(true);
       setError(null);
       try {
         const saved = await putBoard(payload);
-        setBoard(
+        const nextBoard =
           autoWeekdaySort && !options?.skipAutoSort
             ? sortBoardByWeekday(saved)
-            : saved,
-        );
+            : saved;
+        committedRef.current = nextBoard;
+        setBoard(nextBoard);
       } catch (err) {
+        if (rollback) setBoard(rollback);
         setError(err instanceof Error ? err.message : "保存に失敗しました");
       } finally {
         setSaving(false);
@@ -93,11 +99,17 @@ export function BoardApp() {
           const sorted = sortBoardByWeekday(data);
           setBoard(sorted);
           try {
-            setBoard(await putBoard(sorted));
+            const saved = await putBoard(sorted);
+            if (!cancelled) {
+              committedRef.current = saved;
+              setBoard(saved);
+            }
           } catch {
+            if (!cancelled) committedRef.current = sorted;
             /* 表示だけ曜日順のまま */
           }
         } else {
+          committedRef.current = data;
           setBoard(data);
         }
       })
@@ -113,7 +125,11 @@ export function BoardApp() {
 
   if (!board && !error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0a5c6e] text-white">
+      <div
+        className="flex min-h-screen items-center justify-center bg-[#0a5c6e] text-white"
+        role="status"
+        aria-live="polite"
+      >
         サーバーからボードを読み込み中…
       </div>
     );
@@ -121,7 +137,10 @@ export function BoardApp() {
 
   if (!board) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#0a5c6e] text-white">
+      <div
+        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#0a5c6e] text-white"
+        role="alert"
+      >
         <p>読み込みエラー: {error}</p>
         <Button onClick={() => window.location.reload()}>再読み込み</Button>
       </div>
@@ -193,11 +212,18 @@ export function BoardApp() {
                 カードをドラッグして移動
               </span>
             )}
+            <span className="sr-only" aria-live="polite">
+              {saving ? "保存中" : error ? `エラー: ${error}` : "待機中"}
+            </span>
             {saving ? (
-              <span className="text-[11px] text-amber-100">保存中…</span>
+              <span className="text-[11px] text-amber-100" aria-hidden>
+                保存中…
+              </span>
             ) : null}
             {error ? (
-              <span className="text-[11px] text-red-200">エラー: {error}</span>
+              <span className="text-[11px] text-red-200" role="alert">
+                エラー: {error}
+              </span>
             ) : null}
           </p>
         </div>
@@ -248,8 +274,11 @@ export function BoardApp() {
                 const next =
                   autoWeekdaySort ? sortBoardByWeekday(reset) : reset;
                 if (autoWeekdaySort) {
-                  setBoard(await putBoard(next));
+                  const saved = await putBoard(next);
+                  committedRef.current = saved;
+                  setBoard(saved);
                 } else {
+                  committedRef.current = next;
                   setBoard(next);
                 }
               } catch (err) {
@@ -273,7 +302,11 @@ export function BoardApp() {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <main className="relative z-10 flex flex-1 gap-3 overflow-x-auto overflow-y-hidden px-3 py-4 sm:px-6 sm:py-5">
+        <main
+          id="main-board"
+          className="relative z-10 flex flex-1 gap-3 overflow-x-auto overflow-y-hidden px-3 py-4 sm:px-6 sm:py-5"
+          aria-label="カンバンボード"
+        >
           {board.lists.map((list) => (
             <ListColumn
               key={list.id}
@@ -283,12 +316,22 @@ export function BoardApp() {
                 .filter(Boolean)}
               onOpenCard={setEditingId}
               onAddCard={async (listId, title) => {
+                const trimmed = title.trim().slice(0, LIMITS.cardTitle);
+                if (!trimmed) return;
+                if (Object.keys(board.cards).length >= LIMITS.maxCards) {
+                  setError(`カードは最大 ${LIMITS.maxCards} 枚までです`);
+                  return;
+                }
                 const cardId = createId("card");
                 await persist({
                   ...board,
                   cards: {
                     ...board.cards,
-                    [cardId]: { id: cardId, title, description: "" },
+                    [cardId]: {
+                      id: cardId,
+                      title: trimmed,
+                      description: "",
+                    },
                   },
                   lists: board.lists.map((item) =>
                     item.id === listId
@@ -305,13 +348,20 @@ export function BoardApp() {
               <div className="rounded-2xl border border-white/25 bg-white/95 p-3">
                 <Input
                   value={listDraft}
-                  onChange={(e) => setListDraft(e.target.value)}
+                  onChange={(e) =>
+                    setListDraft(e.target.value.slice(0, LIMITS.listTitle))
+                  }
                   placeholder="リスト名"
+                  maxLength={LIMITS.listTitle}
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       const title = listDraft.trim();
                       if (!title) return;
+                      if (board.lists.length >= LIMITS.maxLists) {
+                        setError(`リストは最大 ${LIMITS.maxLists} 個までです`);
+                        return;
+                      }
                       void persist({
                         ...board,
                         lists: [...board.lists, createEmptyList(title)],
@@ -329,6 +379,10 @@ export function BoardApp() {
                     onClick={() => {
                       const title = listDraft.trim();
                       if (!title) return;
+                      if (board.lists.length >= LIMITS.maxLists) {
+                        setError(`リストは最大 ${LIMITS.maxLists} 個までです`);
+                        return;
+                      }
                       void persist({
                         ...board,
                         lists: [...board.lists, createEmptyList(title)],

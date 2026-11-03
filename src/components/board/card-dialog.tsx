@@ -5,6 +5,7 @@ import { Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDueStatus } from "@/shared/due-date";
+import { LIMITS } from "@/shared/limits";
 import { LABEL_OPTIONS, type LabelColor, type TaskCard } from "@/shared/types";
 import { cn } from "@/lib/utils";
 
@@ -55,9 +56,15 @@ export function CardDialog({ card, onClose, onSave, onDelete }: Props) {
             <Input
               id="title"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              maxLength={LIMITS.cardTitle}
+              onChange={(e) =>
+                setTitle(e.target.value.slice(0, LIMITS.cardTitle))
+              }
               autoFocus
             />
+            <p className="text-[11px] text-slate-500">
+              {title.length}/{LIMITS.cardTitle}
+            </p>
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="desc" className="text-sm font-medium">
@@ -66,10 +73,16 @@ export function CardDialog({ card, onClose, onSave, onDelete }: Props) {
             <textarea
               id="desc"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              maxLength={LIMITS.cardDescription}
+              onChange={(e) =>
+                setDescription(e.target.value.slice(0, LIMITS.cardDescription))
+              }
               rows={3}
               className="w-full rounded-lg border border-input px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
+            <p className="text-[11px] text-slate-500">
+              {description.length}/{LIMITS.cardDescription}
+            </p>
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="due" className="text-sm font-medium">

@@ -56,7 +56,7 @@ export function TaskCard({ card, onOpen }: TaskCardProps) {
       }}
       className={cn(
         "w-full cursor-grab touch-none rounded-xl border border-white/70 bg-white px-3 py-2.5 text-left shadow-sm transition active:cursor-grabbing",
-        "hover:-translate-y-0.5 hover:shadow-md",
+        "motion-safe:hover:-translate-y-0.5 hover:shadow-md",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80",
         isDragging && "z-20 opacity-30 ring-2 ring-amber-300/50",
       )}

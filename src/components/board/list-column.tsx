@@ -10,6 +10,7 @@ import { Plus } from "lucide-react";
 import { TaskCard } from "@/components/board/task-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIMITS } from "@/shared/limits";
 import type { TaskCard as TaskCardType, TaskList } from "@/shared/types";
 import { cn } from "@/lib/utils";
 
@@ -42,13 +43,14 @@ export function ListColumn({
 
   return (
     <section
+      aria-label={`リスト ${list.title}`}
       className={cn(
-        "flex w-[min(85vw,292px)] shrink-0 flex-col rounded-2xl border border-white/25 bg-white/18 p-2.5 backdrop-blur-md transition",
+        "flex w-[min(85vw,292px)] shrink-0 flex-col rounded-2xl border border-white/25 bg-white/18 p-2.5 backdrop-blur-md transition motion-safe:transition",
         isOver && "bg-white/28 ring-2 ring-amber-300/50",
       )}
     >
       <header className="mb-2 px-2 pt-1">
-        <p className="text-sm font-semibold text-white">{list.title}</p>
+        <h2 className="text-sm font-semibold text-white">{list.title}</h2>
         <p className="text-[11px] text-white/70">{cards.length} 枚</p>
       </header>
 
@@ -77,8 +79,12 @@ export function ListColumn({
           <div className="space-y-2 rounded-xl bg-white/95 p-2">
             <Input
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              maxLength={LIMITS.cardTitle}
+              onChange={(e) =>
+                setDraft(e.target.value.slice(0, LIMITS.cardTitle))
+              }
               placeholder="カードのタイトル"
+              aria-label={`${list.title} に追加するカード名`}
               onKeyDown={(e) => {
                 if (e.key === "Enter") commit();
                 if (e.key === "Escape") {
