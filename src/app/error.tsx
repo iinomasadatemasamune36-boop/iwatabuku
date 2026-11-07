@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 export default function Error({
@@ -10,6 +11,8 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+
   useEffect(() => {
     console.error(
       JSON.stringify({
@@ -41,7 +44,7 @@ export default function Error({
           type="button"
           variant="outline"
           className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          onClick={() => window.location.assign("/")}
+          onClick={() => router.push("/")}
         >
           トップへ
         </Button>

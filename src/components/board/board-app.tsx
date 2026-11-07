@@ -32,6 +32,15 @@ import { cn } from "@/lib/utils";
 
 const AUTO_WEEKDAY_KEY = "harbor-auto-weekday-sort";
 
+function readAutoWeekdayPreference(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(AUTO_WEEKDAY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function BoardApp() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,9 +49,26 @@ export function BoardApp() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAddingList, setIsAddingList] = useState(false);
   const [listDraft, setListDraft] = useState("");
-  const [autoWeekdaySort, setAutoWeekdaySort] = useState(false);
+  const [autoWeekdaySort, setAutoWeekdaySort] = useState(
+    readAutoWeekdayPreference,
+  );
   /** 最後にサーバーと一致したボード（保存失敗時のロールバック用） */
   const committedRef = useRef<Board | null>(null);
+  /** 最新ボード（イベントハンドラの stale closure 回避） */
+  const boardRef = useRef<Board | null>(null);
+  /** ドラッグ開始時点のボード（キャンセル時に戻す） */
+  const dragOriginRef = useRef<Board | null>(null);
+  /** 保存を直列化し、同時 PUT のロールバック競合を防ぐ */
+  const persistChainRef = useRef(Promise.resolve());
+  const autoSortRef = useRef(autoWeekdaySort);
+
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+
+  useEffect(() => {
+    autoSortRef.current = autoWeekdaySort;
+  }, [autoWeekdaySort]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -51,40 +77,38 @@ export function BoardApp() {
     }),
   );
 
-  const persist = useCallback(
-    async (next: Board, options?: { skipAutoSort?: boolean }) => {
-      const payload =
-        autoWeekdaySort && !options?.skipAutoSort
-          ? sortBoardByWeekday(next)
-          : next;
+  const persist = useCallback((next: Board, options?: { skipAutoSort?: boolean }) => {
+    const run = async () => {
+      const preferAuto = autoSortRef.current && !options?.skipAutoSort;
+      const payload = preferAuto ? sortBoardByWeekday(next) : next;
       const rollback = committedRef.current;
+      boardRef.current = payload;
       setBoard(payload);
       setSaving(true);
       setError(null);
       try {
         const saved = await putBoard(payload);
-        const nextBoard =
-          autoWeekdaySort && !options?.skipAutoSort
-            ? sortBoardByWeekday(saved)
-            : saved;
+        const nextBoard = preferAuto ? sortBoardByWeekday(saved) : saved;
         committedRef.current = nextBoard;
+        boardRef.current = nextBoard;
         setBoard(nextBoard);
       } catch (err) {
-        if (rollback) setBoard(rollback);
+        if (rollback) {
+          boardRef.current = rollback;
+          setBoard(rollback);
+        }
         setError(err instanceof Error ? err.message : "保存に失敗しました");
       } finally {
         setSaving(false);
       }
-    },
-    [autoWeekdaySort],
-  );
+    };
 
-  useEffect(() => {
-    try {
-      setAutoWeekdaySort(window.localStorage.getItem(AUTO_WEEKDAY_KEY) === "1");
-    } catch {
-      setAutoWeekdaySort(false);
-    }
+    const queued = persistChainRef.current.then(run, run);
+    persistChainRef.current = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    return queued;
   }, []);
 
   useEffect(() => {
@@ -92,16 +116,16 @@ export function BoardApp() {
     fetchBoard()
       .then(async (data) => {
         if (cancelled) return;
-        const preferAuto =
-          typeof window !== "undefined" &&
-          window.localStorage.getItem(AUTO_WEEKDAY_KEY) === "1";
+        const preferAuto = readAutoWeekdayPreference();
         if (preferAuto) {
           const sorted = sortBoardByWeekday(data);
+          boardRef.current = sorted;
           setBoard(sorted);
           try {
             const saved = await putBoard(sorted);
             if (!cancelled) {
               committedRef.current = saved;
+              boardRef.current = saved;
               setBoard(saved);
             }
           } catch {
@@ -110,6 +134,7 @@ export function BoardApp() {
           }
         } else {
           committedRef.current = data;
+          boardRef.current = data;
           setBoard(data);
         }
       })
@@ -150,8 +175,10 @@ export function BoardApp() {
   const editing = editingId ? board.cards[editingId] : null;
 
   function handleDragStart(event: DragStartEvent) {
-    if (!board) return;
-    setActiveCard(board.cards[String(event.active.id)] ?? null);
+    const current = boardRef.current;
+    if (!current) return;
+    dragOriginRef.current = current;
+    setActiveCard(current.cards[String(event.active.id)] ?? null);
   }
 
   function handleDragOver(event: DragOverEvent) {
@@ -162,30 +189,44 @@ export function BoardApp() {
 
     setBoard((current) => {
       if (!current) return current;
-      return moveCardOnBoard(current, activeId, overId) ?? current;
+      const next = moveCardOnBoard(current, activeId, overId) ?? current;
+      boardRef.current = next;
+      return next;
     });
   }
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setActiveCard(null);
+    dragOriginRef.current = null;
 
-    let snapshot: Board | null = null;
-    setBoard((current) => {
-      if (!current) return current;
-      const next = over
-        ? (moveCardOnBoard(current, String(active.id), String(over.id)) ??
-          current)
-        : current;
-      snapshot = next;
-      return next;
-    });
+    const current = boardRef.current;
+    if (!current) return;
 
-    if (snapshot) await persist(snapshot);
+    const next = over
+      ? (moveCardOnBoard(current, String(active.id), String(over.id)) ?? current)
+      : current;
+    boardRef.current = next;
+    setBoard(next);
+    await persist(next);
   }
 
   function handleDragCancel() {
     setActiveCard(null);
+    const origin = dragOriginRef.current;
+    dragOriginRef.current = null;
+    if (origin) {
+      boardRef.current = origin;
+      setBoard(origin);
+    }
+  }
+
+  function applyWithLatest(updater: (current: Board) => Board | null) {
+    const current = boardRef.current;
+    if (!current) return;
+    const next = updater(current);
+    if (!next) return;
+    void persist(next);
   }
 
   return (
@@ -240,13 +281,14 @@ export function BoardApp() {
             onClick={() => {
               const next = !autoWeekdaySort;
               setAutoWeekdaySort(next);
+              autoSortRef.current = next;
               try {
                 window.localStorage.setItem(AUTO_WEEKDAY_KEY, next ? "1" : "0");
               } catch {
                 /* ignore */
               }
-              if (next) {
-                void persist(sortBoardByWeekday(board));
+              if (next && boardRef.current) {
+                void persist(sortBoardByWeekday(boardRef.current));
               }
             }}
           >
@@ -258,7 +300,10 @@ export function BoardApp() {
             className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
             title="今すぐ各リスト内を月曜始まりの曜日順に並べ替えます"
             onClick={() => {
-              void persist(sortBoardByWeekday(board), { skipAutoSort: false });
+              if (!boardRef.current) return;
+              void persist(sortBoardByWeekday(boardRef.current), {
+                skipAutoSort: false,
+              });
             }}
           >
             <ArrowDownAZ data-icon="inline-start" />
@@ -271,14 +316,17 @@ export function BoardApp() {
               setSaving(true);
               try {
                 const reset = await resetBoardApi();
-                const next =
-                  autoWeekdaySort ? sortBoardByWeekday(reset) : reset;
-                if (autoWeekdaySort) {
+                const next = autoSortRef.current
+                  ? sortBoardByWeekday(reset)
+                  : reset;
+                if (autoSortRef.current) {
                   const saved = await putBoard(next);
                   committedRef.current = saved;
+                  boardRef.current = saved;
                   setBoard(saved);
                 } else {
                   committedRef.current = next;
+                  boardRef.current = next;
                   setBoard(next);
                 }
               } catch (err) {
@@ -315,29 +363,31 @@ export function BoardApp() {
                 .map((id) => board.cards[id])
                 .filter(Boolean)}
               onOpenCard={setEditingId}
-              onAddCard={async (listId, title) => {
+              onAddCard={(listId, title) => {
                 const trimmed = title.trim().slice(0, LIMITS.cardTitle);
                 if (!trimmed) return;
-                if (Object.keys(board.cards).length >= LIMITS.maxCards) {
-                  setError(`カードは最大 ${LIMITS.maxCards} 枚までです`);
-                  return;
-                }
-                const cardId = createId("card");
-                await persist({
-                  ...board,
-                  cards: {
-                    ...board.cards,
-                    [cardId]: {
-                      id: cardId,
-                      title: trimmed,
-                      description: "",
+                applyWithLatest((current) => {
+                  if (Object.keys(current.cards).length >= LIMITS.maxCards) {
+                    setError(`カードは最大 ${LIMITS.maxCards} 枚までです`);
+                    return null;
+                  }
+                  const cardId = createId("card");
+                  return {
+                    ...current,
+                    cards: {
+                      ...current.cards,
+                      [cardId]: {
+                        id: cardId,
+                        title: trimmed,
+                        description: "",
+                      },
                     },
-                  },
-                  lists: board.lists.map((item) =>
-                    item.id === listId
-                      ? { ...item, cardIds: [...item.cardIds, cardId] }
-                      : item,
-                  ),
+                    lists: current.lists.map((item) =>
+                      item.id === listId
+                        ? { ...item, cardIds: [...item.cardIds, cardId] }
+                        : item,
+                    ),
+                  };
                 });
               }}
             />
@@ -358,16 +408,19 @@ export function BoardApp() {
                     if (e.key === "Enter") {
                       const title = listDraft.trim();
                       if (!title) return;
-                      if (board.lists.length >= LIMITS.maxLists) {
-                        setError(`リストは最大 ${LIMITS.maxLists} 個までです`);
-                        return;
-                      }
-                      void persist({
-                        ...board,
-                        lists: [...board.lists, createEmptyList(title)],
-                      }).then(() => {
+                      applyWithLatest((current) => {
+                        if (current.lists.length >= LIMITS.maxLists) {
+                          setError(
+                            `リストは最大 ${LIMITS.maxLists} 個までです`,
+                          );
+                          return null;
+                        }
                         setListDraft("");
                         setIsAddingList(false);
+                        return {
+                          ...current,
+                          lists: [...current.lists, createEmptyList(title)],
+                        };
                       });
                     }
                     if (e.key === "Escape") setIsAddingList(false);
@@ -379,16 +432,19 @@ export function BoardApp() {
                     onClick={() => {
                       const title = listDraft.trim();
                       if (!title) return;
-                      if (board.lists.length >= LIMITS.maxLists) {
-                        setError(`リストは最大 ${LIMITS.maxLists} 個までです`);
-                        return;
-                      }
-                      void persist({
-                        ...board,
-                        lists: [...board.lists, createEmptyList(title)],
-                      }).then(() => {
+                      applyWithLatest((current) => {
+                        if (current.lists.length >= LIMITS.maxLists) {
+                          setError(
+                            `リストは最大 ${LIMITS.maxLists} 個までです`,
+                          );
+                          return null;
+                        }
                         setListDraft("");
                         setIsAddingList(false);
+                        return {
+                          ...current,
+                          lists: [...current.lists, createEmptyList(title)],
+                        };
                       });
                     }}
                   >
@@ -426,13 +482,13 @@ export function BoardApp() {
           card={editing}
           onClose={() => setEditingId(null)}
           onSave={(card) => {
-            void persist({
-              ...board,
-              cards: { ...board.cards, [card.id]: card },
-            });
+            applyWithLatest((current) => ({
+              ...current,
+              cards: { ...current.cards, [card.id]: card },
+            }));
           }}
           onDelete={(cardId) => {
-            void persist(deleteCardFromBoard(board, cardId));
+            applyWithLatest((current) => deleteCardFromBoard(current, cardId));
           }}
         />
       ) : null}

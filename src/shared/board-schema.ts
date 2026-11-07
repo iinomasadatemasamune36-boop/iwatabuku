@@ -40,6 +40,16 @@ export const boardSchema = z
       });
     }
 
+    for (const [key, card] of Object.entries(board.cards)) {
+      if (card.id !== key) {
+        ctx.addIssue({
+          code: "custom",
+          message: `カードキー ${key} と id ${card.id} が一致しません`,
+          path: ["cards", key, "id"],
+        });
+      }
+    }
+
     const referenced = new Set<string>();
     for (const list of board.lists) {
       for (const id of list.cardIds) {

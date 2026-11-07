@@ -1,21 +1,33 @@
 import type { Board } from "@/shared/types";
 
 async function parseJson<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    let message = `HTTP ${response.status}`;
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
     try {
-      const data = (await response.json()) as { error?: string };
-      if (data?.error) message = data.error;
+      data = JSON.parse(text) as unknown;
     } catch {
-      const text = await response.text().catch(() => "");
-      if (text) message = text;
+      data = null;
     }
-    if (response.status === 429) {
-      throw new Error(message || "リクエストが多すぎます");
-    }
-    throw new Error(message);
   }
-  return response.json() as Promise<T>;
+
+  if (!response.ok) {
+    const message =
+      data &&
+      typeof data === "object" &&
+      data !== null &&
+      "error" in data &&
+      typeof (data as { error: unknown }).error === "string"
+        ? (data as { error: string }).error
+        : text || `HTTP ${response.status}`;
+    throw new Error(
+      response.status === 429
+        ? message || "リクエストが多すぎます"
+        : message,
+    );
+  }
+
+  return data as T;
 }
 
 async function apiFetch(

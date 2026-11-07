@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Fraunces, Outfit } from "next/font/google";
 import "./globals.css";
 
@@ -18,7 +19,9 @@ export const metadata: Metadata = {
     "フロントエンド（React）とバックエンド（Route Handlers API）を同時に動かす Trello風タスクボード。",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <html
       lang="ja"
