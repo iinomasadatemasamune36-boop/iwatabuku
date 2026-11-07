@@ -34,10 +34,10 @@ npm run start
 npm run dev
 ```
 
-- UI: [http://127.0.0.1:43291](http://127.0.0.1:43291)
-- API: [http://127.0.0.1:43291/api/board](http://127.0.0.1:43291/api/board)
+- UI: [http://127.0.0.1:43317](http://127.0.0.1:43317)
+- API: [http://127.0.0.1:43317/api/board](http://127.0.0.1:43317/api/board)
 
-接続できないときは Cursor の **Ports** で `43291` が Forwarded か確認し、一度外して付け直してください。
+接続できないときは Cursor の **Ports** で `43317` が Forwarded か確認し、一度外して付け直してください。
 
 ### 動作確認（スモーク）
 
