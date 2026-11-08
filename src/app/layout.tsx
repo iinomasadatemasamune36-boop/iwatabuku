@@ -14,9 +14,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Harbor — フルスタック・カンバン",
+  title: "岩田亮　treoil風課題",
   description:
-    "フロントエンド（React）とバックエンド（Route Handlers API）を同時に動かす Trello風タスクボード。",
+    "岩田亮の Trello風カンバン課題。フロントエンド（React）とバックエンド（Route Handlers API）を同時に動かします。",
 };
 
 export default function RootLayout({

@@ -239,10 +239,10 @@ export function BoardApp() {
       <header className="relative z-10 flex flex-col gap-3 border-b border-white/15 bg-black/10 px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:px-6">
         <div className="min-w-0 flex-1">
           <p className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Harbor
+            岩田亮　treoil風課題
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-teal-50/85">
-            <span>{board.title}</span>
+            <span>Harbor · {board.title}</span>
             {autoWeekdaySort ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/90 px-2 py-0.5 text-[11px] font-medium text-stone-900">
                 <Sparkles className="size-3" />

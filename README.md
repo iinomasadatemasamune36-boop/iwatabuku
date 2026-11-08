@@ -1,6 +1,10 @@
-# Harbor（フロント + バック同時）
+# 岩田亮　treoil風課題
 
-Trello風カンバンです。**1つの `next dev` でフロントエンドとバックエンド API が同時に起動**します。
+Harbor（フロント + バック同時）による Trello風カンバン課題です。**1つの `next dev` でフロントエンドとバックエンド API が同時に起動**します。
+
+- 表示名: **岩田亮　treoil風課題**
+- 推奨リポジトリ slug: `iwata-ryo-treoil-kadai`（URL 用）
+- 現在の Origin 名: `cursor-plus`（Settings または GitHub 新規作成で改名できます）
 
 ## 構成
 
@@ -121,16 +125,19 @@ Origin CLI ドキュメント: https://cursor.com/docs/origin/cli
 
 このリポジトリは現在 **Origin（Cursor）上の Private** です。`github.com/...` の共有リンクが必要なときは:
 
-1. GitHub で **Public** リポジトリを新規作成する
-2. ローカルでリモートを追加して push する
+1. GitHub で **Public** リポジトリを次の名前で新規作成する  
+   - 表示名: `岩田亮　treoil風課題`  
+   - 推奨リポジトリ名（URL）: `iwata-ryo-treoil-kadai`
+2. 作成後の URL をチャットに貼る（こちらで push します）  
+   またはローカルで:
 
 ```bash
 cd cursor-plus
-git remote add github https://github.com/<あなたのユーザー名>/<リポジトリ名>.git
+git remote add github https://github.com/<あなたのユーザー名>/iwata-ryo-treoil-kadai.git
 git push -u github main
 ```
 
-作成後の共有 URL 例: `https://github.com/<あなたのユーザー名>/<リポジトリ名>`
+作成後の共有 URL 例: `https://github.com/<あなたのユーザー名>/iwata-ryo-treoil-kadai`
 
 ### アプリ本体の公開 URL
 
