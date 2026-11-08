@@ -88,6 +88,51 @@ npm run smoke
 - リスト幅はモバイルで `min(85vw, 292px)`、編集ダイアログは下から開くようにしています。
 - 認証・永続 DB・本格 APM はスコープ外です（必要になったら追加）。
 
-## 公開
+## 共有（GitHub / リポジトリ URL）
 
-Cursor Publish（public）で恒久公開できます。
+### リポジトリを見る・共有する
+
+- Browse URL: https://cursor.com/codebase/iinomasa-datemasamune-36/cursor-plus
+- Visibility: Private（そのページの Settings で変更できます）
+
+ローカルへ取得:
+
+```bash
+# Install the Origin CLI
+curl -fsSL https://downloads.cursor.com/origin/install.sh | sh
+
+# Sign in (also sets up git credentials)
+origin auth login
+
+# Clone the repository
+origin repo clone iinomasa-datemasamune-36/cursor-plus
+```
+
+`origin` が見つからない場合:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Origin CLI ドキュメント: https://cursor.com/docs/origin/cli
+
+### github.com の公開 URL が欲しい場合
+
+このリポジトリは現在 **Origin（Cursor）上の Private** です。`github.com/...` の共有リンクが必要なときは:
+
+1. GitHub で **Public** リポジトリを新規作成する
+2. ローカルでリモートを追加して push する
+
+```bash
+cd cursor-plus
+git remote add github https://github.com/<あなたのユーザー名>/<リポジトリ名>.git
+git push -u github main
+```
+
+作成後の共有 URL 例: `https://github.com/<あなたのユーザー名>/<リポジトリ名>`
+
+### アプリ本体の公開 URL
+
+- Cursor の **Publish** ダイアログで利用規約に同意し、Visibility を **Public** にして Confirm すると恒久 URL になります
+- Confirm するまでは一時トンネルで開けます（エージェント稼働中のみ）
