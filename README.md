@@ -96,8 +96,9 @@ npm run smoke
 
 ### リポジトリを見る・共有する
 
-- Browse URL: https://cursor.com/codebase/iinomasa-datemasamune-36/cursor-plus
-- Visibility: Private（そのページの Settings で変更できます）
+- **GitHub（共有用）:** https://github.com/iinomasadatemasamune36-boop/iwatabuku
+- Cursor Browse URL: https://cursor.com/codebase/iinomasa-datemasamune-36/cursor-plus
+- Cursor Visibility: Private（そのページの Settings で変更できます）
 
 ローカルへ取得:
 
@@ -121,23 +122,22 @@ source ~/.zshrc
 
 Origin CLI ドキュメント: https://cursor.com/docs/origin/cli
 
-### github.com の公開 URL が欲しい場合
+### GitHub へコードを載せる
 
-このリポジトリは現在 **Origin（Cursor）上の Private** です。`github.com/...` の共有リンクが必要なときは:
+共有 URL: https://github.com/iinomasadatemasamune36-boop/iwatabuku
 
-1. GitHub で **Public** リポジトリを次の名前で新規作成する  
-   - 表示名: `岩田亮　treoil風課題`  
-   - 推奨リポジトリ名（URL）: `iwata-ryo-treoil-kadai`
-2. 作成後の URL をチャットに貼る（こちらで push します）  
-   またはローカルで:
+ローカルから push する場合:
 
 ```bash
+# Install the Origin CLI（まだの場合）
+curl -fsSL https://downloads.cursor.com/origin/install.sh | sh
+origin auth login
+origin repo clone iinomasa-datemasamune-36/cursor-plus
 cd cursor-plus
-git remote add github https://github.com/<あなたのユーザー名>/iwata-ryo-treoil-kadai.git
+
+git remote add github https://github.com/iinomasadatemasamune36-boop/iwatabuku.git
 git push -u github main
 ```
-
-作成後の共有 URL 例: `https://github.com/<あなたのユーザー名>/iwata-ryo-treoil-kadai`
 
 ### アプリ本体の公開 URL
 
